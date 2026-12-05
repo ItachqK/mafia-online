@@ -52,12 +52,20 @@ export function makeNightGame(
     makeSetup(slotsOf(playerSpecs), setupExtra as Partial<GameSetup>),
     ctx,
   );
-  // Создателя createRoom уже посадил (в host-режиме это ведущий,
-  // а все игроки добавляются явно). Подсаживаем остальных.
+  // Создателя createRoom уже посадил как ИГРОКА. В host-режиме тест
+  // назначает ведущего вручную (как это делает создатель в лобби).
   const addFrom = mode === 'host' ? 0 : 1;
   for (const spec of playerSpecs.slice(addFrom)) {
     const p = createPlayer(genId(ctx), spec.name, nextSeat(room), false, ctx);
     addPlayerToRoom(room, p, ctx);
+  }
+  if (mode === 'host') {
+    const creator = room.players.get(room.creatorId)!;
+    creator.isHost = true;
+    creator.seat = 0;
+    room.seats = room.seats.filter((sid) => sid !== creator.id);
+    room.hostId = creator.id;
+    room.creatorId = creator.id;
   }
   const seatedPlayers = seated(room);
   for (let i = 0; i < seatedPlayers.length; i++) {

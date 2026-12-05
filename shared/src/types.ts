@@ -187,6 +187,7 @@ export interface Player {
 export type EventPayload =
   | { e: 'playerJoined'; playerId: PlayerId; name: string; seat: number }
   | { e: 'playerLeft'; playerId: PlayerId }
+  | { e: 'hostAssigned'; playerId: PlayerId; name: string }
   | { e: 'setupChanged'; setup: GameSetup }
   | { e: 'gameStarted' }
   // 🔒 private: только конкретному сокету

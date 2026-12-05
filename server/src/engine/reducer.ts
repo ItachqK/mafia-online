@@ -105,6 +105,8 @@ function dispatch(room: Room, cmd: Command, ctx: Ctx, o: Out): ApplyResult {
       return cmdLeft(room, cmd, ctx, o);
     case 'SETUP_UPDATE':
       return cmdSetupUpdate(room, cmd, ctx, o);
+    case 'ASSIGN_HOST':
+      return cmdAssignHost(room, cmd, ctx, o);
     case 'START':
       return cmdStart(room, cmd, ctx, o);
     case 'NIGHT_ACTION':
@@ -209,7 +211,10 @@ function cmdSetupUpdate(
   o: Out,
 ): ApplyResult {
   if (room.phase.id !== 'lobby') return err('wrongPhase', 'Партия уже началась.');
-  if (cmd.actor !== room.creatorId) return err('notAllowed', 'Настройки меняет только создатель комнаты.');
+  const isHost = room.setup.mode === 'host' && cmd.actor === room.hostId;
+  if (cmd.actor !== room.creatorId && !isHost) {
+    return err('notAllowed', 'Настройки меняет создатель или ведущий.');
+  }
   room.setup = {
     ...room.setup,
     slots: cmd.setup.slots.filter((s) => s.count > 0),
@@ -221,12 +226,56 @@ function cmdSetupUpdate(
   return { ok: true, events: o.events, privates: o.privates };
 }
 
+// ------------------------------------------------------------
+// Назначение ведущего (host-режим, лобби, только создатель)
+// ------------------------------------------------------------
+
+function cmdAssignHost(
+  room: Room,
+  cmd: Extract<Command, { c: 'ASSIGN_HOST' }>,
+  ctx: Ctx,
+  o: Out,
+): ApplyResult {
+  if (room.phase.id !== 'lobby') return err('wrongPhase', 'Ведущего назначают до старта.');
+  if (room.setup.mode !== 'host') return err('notAllowed', 'Эта партия идёт без ведущего.');
+  if (cmd.actor !== room.creatorId) return err('notAllowed', 'Ведущего назначает создатель комнаты.');
+  const target = room.players.get(cmd.playerId);
+  if (target === undefined || target.status === 'left') return err('badTarget', 'Такого игрока нет.');
+  if (target.isHost) return err('notAllowed', `${target.name} уже ведущий.`);
+  if (target.id === room.creatorId && room.hostId === target.id) {
+    return err('notAllowed', 'Вы уже ведущий.');
+  }
+
+  // Прежний ведущий, если был, возвращается за стол.
+  if (room.hostId !== null) {
+    const prev = room.players.get(room.hostId);
+    if (prev !== undefined) {
+      prev.isHost = false;
+      prev.seat = nextSeat(room);
+      room.seats.push(prev.id);
+    }
+  }
+  // Новый ведущий покидает стол.
+  target.isHost = true;
+  target.seat = 0;
+  room.seats = room.seats.filter((id) => id !== target.id);
+  room.hostId = target.id;
+
+  push(room, o, { e: 'hostAssigned', playerId: target.id, name: target.name }, ctx);
+  refreshLobbyValidation(room);
+  return { ok: true, events: o.events, privates: o.privates };
+}
+
 function refreshLobbyValidation(room: Room): void {
-  room.lobbyValidation = validateSetup(
+  const errors: { code: string; msg: string }[] = validateSetup(
     seated(room).length,
     room.setup.slots,
     { allowBothMedics: room.setup.options.allowBothMedics },
   );
+  if (room.setup.mode === 'host' && room.hostId === null) {
+    errors.push({ code: 'noHost', msg: 'Назначьте ведущего: нажмите «★ ведущий» рядом с игроком.' });
+  }
+  room.lobbyValidation = errors;
 }
 
 // ------------------------------------------------------------
@@ -238,7 +287,15 @@ function cmdStart(room: Room, cmd: Extract<Command, { c: 'START' }>, ctx: Ctx, o
   const startedByHost = room.setup.mode === 'host' && cmd.actor === room.hostId;
   const startedByCreator = room.setup.mode === 'auto' && cmd.actor === room.creatorId;
   if (!startedByHost && !startedByCreator) {
-    return err('notAllowed', 'Начать может только создатель партии.');
+    return err(
+      'notAllowed',
+      room.setup.mode === 'host'
+        ? 'Партию начинает назначенный ведущий.'
+        : 'Начать может только создатель партии.',
+    );
+  }
+  if (room.setup.mode === 'host' && room.hostId === null) {
+    return err('validationFailed', 'Сначала назначьте ведущего.');
   }
   if (!canStart(seated(room).length, room.setup.slots, { allowBothMedics: room.setup.options.allowBothMedics })) {
     return err('validationFailed', 'Расклад не сходится — проверьте настройки.');

@@ -268,6 +268,8 @@ function c2sToCommand(msg: C2S, actor: string): Command | null {
   switch (msg.t) {
     case 'setup.update':
       return { c: 'SETUP_UPDATE', actor, setup: msg.setup };
+    case 'host.assign':
+      return { c: 'ASSIGN_HOST', actor, playerId: msg.playerId };
     case 'game.start':
       return { c: 'START', actor };
     case 'night.action':

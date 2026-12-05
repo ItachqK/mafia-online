@@ -13,6 +13,8 @@ export function Home() {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'auto' | 'host'>('auto');
+  const [rejoinCode, setRejoinCode] = useState('');
+  const [rejoinSecret, setRejoinSecret] = useState('');
   const setSocket = useGame((s) => s.setSocket);
   const setStatus = useGame((s) => s.setStatus);
   const setNotice = useGame((s) => s.setNotice);
@@ -66,6 +68,14 @@ export function Home() {
     if (!socket.reconnectByToken()) {
       setNotice('Код возврата не найден.');
     }
+  }
+
+  function rejoinByCode() {
+    if (rejoinCode.trim().length < 4 || rejoinSecret.trim().length < 8) {
+      setNotice('Нужны код комнаты и ваш код возврата.');
+      return;
+    }
+    wire().connect({ t: 'auth.reconnect', code: rejoinCode.trim().toUpperCase(), secret: rejoinSecret.trim() });
   }
 
   return (
@@ -130,6 +140,33 @@ export function Home() {
             Вернуться в свою партию
           </button>
         )}
+
+        <div className="divider">
+          <span>оборвалась ссылка?</span>
+        </div>
+
+        <div className="rejoin">
+          <p className="hint">
+            Если адрес игры сменился (туннель перезапустили), войдите по коду комнаты и личному коду возврата — место и роль вернутся.
+          </p>
+          <div className="rejoin-row">
+            <input
+              value={rejoinCode}
+              onChange={(e) => setRejoinCode(e.target.value.toUpperCase())}
+              placeholder="КОМНАТА"
+              aria-label="Код комнаты"
+            />
+            <input
+              value={rejoinSecret}
+              onChange={(e) => setRejoinSecret(e.target.value.trim())}
+              placeholder="Код возврата"
+              aria-label="Код возврата"
+            />
+          </div>
+          <button type="button" className="ghost" onClick={rejoinByCode}>
+            Войти по коду возврата
+          </button>
+        </div>
 
         <p className="roles-preview">
           {Object.values(ROLE_CATALOG)

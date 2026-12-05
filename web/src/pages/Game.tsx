@@ -106,6 +106,7 @@ export function Game({ view }: { view: PlayerView }) {
 
       <ActionPanel view={view} />
       <DayAbilities view={view} />
+      <ReturnCode />
       {view.mafiaChat.length > 0 && (
         <section className="card log-panel">
           <h3>Совет мафии</h3>
@@ -480,6 +481,43 @@ function describe(e: GameEvent, view: PlayerView): { text: string; cls: string }
     default:
       return { text: '', cls: '' };
   }
+}
+
+// ------------------------------------------------------------
+// Код возврата: страховка от смены адреса игры
+// ------------------------------------------------------------
+
+export function ReturnCode() {
+  const [token] = useState<null | { roomCode: string; secret: string }>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('mafia-online:token') ?? 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [copied, setCopied] = useState(false);
+  if (token === null) return null;
+  return (
+    <section className="card rejoin-card">
+      <span className="label">код возврата</span>
+      <p className="hint">Запишите: он вернёт вас в партию, если адрес игры сменится.</p>
+      <div className="rejoin-row">
+        <code>{token.roomCode}</code>
+        <code className="secret">{token.secret.slice(0, 12)}…</code>
+        <button
+          type="button"
+          className="chip tiny"
+          onClick={() => {
+            void navigator.clipboard?.writeText(`${token.roomCode} ${token.secret}`);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          }}
+        >
+          {copied ? 'скопировано' : 'копировать'}
+        </button>
+      </div>
+    </section>
+  );
 }
 
 // ------------------------------------------------------------

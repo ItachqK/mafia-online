@@ -35,12 +35,15 @@ export function buildView(room: Room, observerId: PlayerId): LobbyView | PlayerV
 
 function buildLobbyView(room: Room, you: PlayerId): LobbyView {
   const youP = room.players.get(you)!;
+  const host = room.hostId !== null ? room.players.get(room.hostId) : undefined;
   return {
     kind: 'lobby',
     roomCode: room.code,
     you,
     isCreator: room.creatorId === you,
+    youIsHost: room.hostId === you,
     mode: room.setup.mode,
+    hostName: host !== undefined && host.status !== 'left' ? host.name : null,
     players: [...room.players.values()]
       .filter((p) => p.status !== 'left')
       .sort((a, b) => a.seat - b.seat)

@@ -30,6 +30,7 @@ export type C2S =
   | { t: 'lastWords'; text: string }
   | { t: 'lawyer.defend'; target: PlayerId }
   | { t: 'mayor.reveal' }
+  | { t: 'host.assign'; playerId: PlayerId }
   // ── только host-режим, только от ведущего ──
   | { t: 'host.advance' }
   | { t: 'host.pause' }
@@ -97,7 +98,11 @@ export interface LobbyView {
   roomCode: string;
   you: PlayerId;
   isCreator: boolean;
+  /** Назначен ли вы ведущим (режим «с ведущим»). */
+  youIsHost: boolean;
   mode: 'auto' | 'host';
+  /** Кто сейчас ведущий; null — ещё не выбран. */
+  hostName: string | null;
   players: PlayerListItem[];
   setup: GameSetup;
   validation: { code: string; msg: string }[];

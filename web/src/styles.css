@@ -298,6 +298,43 @@ button:disabled {
   font-size: 12px;
 }
 
+.host-line {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+}
+
+.rejoin-card code {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.rejoin-card .secret {
+  color: var(--accent);
+}
+
+.rejoin-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.rejoin {
+  margin-top: 6px;
+}
+
+.rejoin .rejoin-row {
+  margin-bottom: 8px;
+}
+
+.rejoin input {
+  flex: 1;
+  min-width: 0;
+}
+
 .player-list {
   list-style: none;
   padding: 0;

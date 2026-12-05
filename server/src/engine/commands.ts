@@ -9,6 +9,7 @@ export type Command =
   | { c: 'SET_CONN'; playerId: PlayerId; status: 'online' | 'offline' }
   | { c: 'PLAYER_LEFT'; playerId: PlayerId }
   | { c: 'SETUP_UPDATE'; actor: PlayerId; setup: GameSetup }
+  | { c: 'ASSIGN_HOST'; actor: PlayerId; playerId: PlayerId }
   | { c: 'START'; actor: PlayerId }
   | { c: 'NIGHT_ACTION'; actor: PlayerId; action: NightAction }
   | { c: 'VOTE'; actor: PlayerId; target: PlayerId | 'abstain' }

@@ -53,7 +53,7 @@ export interface Room {
   publicRevealed: Set<PlayerId>;
   winner: string | null;
   seq: number;
-  /** Ошибки валидации расклада для UI лобби. */
+  /** Ошибки валидации лобби для UI (включая «не выбран ведущий»). */
   lobbyValidation: { code: string; msg: string }[];
   /** Чьи сейчас последние слова. */
   lastWordsOf: PlayerId | null;
@@ -71,10 +71,10 @@ export interface TimeCtx {
   now: number;
 }
 
-/** Заводит пустую комнату в лобби. Создатель играет, если режим авто. */
+/** Заводит пустую комнату в лобби. Создатель — игрок; в host-режиме
+ *  ведущего назначает создатель командой ASSIGN_HOST (можно себя). */
 export function createRoom(code: string, creatorName: string, setup: GameSetup, ctx: Ctx): Room {
-  const creatorIsHost = setup.mode === 'host';
-  const host = createPlayer(genId(ctx), creatorName, creatorIsHost ? 0 : 1, creatorIsHost, ctx);
+  const host = createPlayer(genId(ctx), creatorName, 1, false, ctx);
   const room: Room = {
     code,
     createdAt: ctx.now,
@@ -100,11 +100,7 @@ export function createRoom(code: string, creatorName: string, setup: GameSetup, 
     pausedRemainingMs: null,
   };
   addPlayerToRoom(room, host, ctx);
-  if (room.setup.mode === 'host') {
-    room.hostId = host.id;
-  } else {
-    room.hostId = null;
-  }
+  room.hostId = null;
   return room;
 }
 
@@ -145,7 +141,13 @@ export function addPlayerToRoom(room: Room, player: Player, ctx: Ctx): void {
 }
 
 export function nextSeat(room: Room): number {
-  return room.seats.length + 1;
+  // Максимум + 1: номера не должны повторяться после пересадок ведущего.
+  let max = 0;
+  for (const id of room.seats) {
+    const p = room.players.get(id);
+    if (p !== undefined && p.seat > max) max = p.seat;
+  }
+  return max + 1;
 }
 
 export function seated(room: Room): Player[] {

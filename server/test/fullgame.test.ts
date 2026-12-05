@@ -89,15 +89,33 @@ test('авто-режим: полная партия до победы горо�
   assert.equal(standings.length, 6);
 });
 
-test('host-режим: ведущий ведёт ту же партию и видит роли', () => {
-  const room = lobbyRoom('host', ['Ведущий', 'Аня', 'Борис', 'Вера', 'Глеб', 'Дима', 'Егор']);
-  assert.equal(room.seats.length, 6);
-  assert.ok(room.hostId);
-  assert.equal([...room.players.values()].find((p) => p.id === room.hostId)!.isHost, true);
+test('host-режим: создатель назначает ведущего, тот ведёт партию', () => {
+  const room = lobbyRoom('host', ['Аня', 'Борис', 'Вера', 'Глеб', 'Дима', 'Егор', 'Жанна']);
+  assert.equal(room.seats.length, 7, 'создатель — игрок, все за столом');
+  assert.equal(room.hostId, null, 'ведущий ещё не выбран');
 
-  // Начать может только ведущий.
-  const badStart = tryRun(room, { c: 'START', actor: id(room, 'Аня') });
-  assert.ok(!badStart.ok);
+  // Старт без ведущего невозможен.
+  const tooEarly = tryRun(room, { c: 'START', actor: room.creatorId });
+  assert.ok(!tooEarly.ok, 'без назначенного ведущего стартовать нельзя');
+
+  // Аня (создатель) назначает Бориса ведущим.
+  const assign = tryRun(room, { c: 'ASSIGN_HOST', actor: room.creatorId, playerId: id(room, 'Борис') });
+  assert.ok(assign.ok, assign.ok ? '' : assign.msg);
+  assert.equal(room.hostId, id(room, 'Борис'));
+  assert.equal(room.seats.length, 6, 'Борис покинул стол');
+  assert.equal([...room.players.values()].find((p) => p.name === 'Аня')!.isHost, false, 'создатель остаётся игроком');
+
+  // Настроить партию может и ведущий.
+  const hostSetup = tryRun(room, {
+    c: 'SETUP_UPDATE',
+    actor: id(room, 'Борис'),
+    setup: room.setup,
+  });
+  assert.ok(hostSetup.ok, hostSetup.ok ? '' : hostSetup.msg);
+
+  // Чужак не может назначить ведущего и стартовать.
+  assert.ok(!tryRun(room, { c: 'ASSIGN_HOST', actor: id(room, 'Вера'), playerId: id(room, 'Глеб') }).ok);
+  assert.ok(!tryRun(room, { c: 'START', actor: id(room, 'Вера') }).ok);
 
   const start = tryRun(room, { c: 'START', actor: room.hostId! });
   assert.ok(start.ok, start.ok ? '' : start.msg);
@@ -139,9 +157,29 @@ test('host-режим: ведущий ведёт ту же партию и ви�
 
   // Ведущий видел роли всю игру.
   const hostView = buildView(room, room.hostId!) as { players: { role: string | null }[] };
-  assert.ok(hostView.players.every((p) => p.role !== null || true));
   const donItem = hostView.players.find((p) => p.role === 'don');
   assert.ok(donItem);
+});
+
+test('переназначение ведущего возвращает прежнего за стол', () => {
+  const room = lobbyRoom('host', ['Аня', 'Борис', 'Вера', 'Глеб', 'Дима', 'Егор', 'Жанна']);
+  // Аня назначает Бориса, затем передумывает и назначает Веру.
+  run(room, { c: 'ASSIGN_HOST', actor: room.creatorId, playerId: id(room, 'Борис') });
+  assert.equal(room.hostId, id(room, 'Борис'));
+  run(room, { c: 'ASSIGN_HOST', actor: room.creatorId, playerId: id(room, 'Вера') });
+  assert.equal(room.hostId, id(room, 'Вера'));
+  const boris = [...room.players.values()].find((p) => p.name === 'Борис')!;
+  assert.equal(boris.isHost, false, 'Борис снова игрок');
+  assert.ok(boris.seat > 0, 'у Бориса есть место');
+  assert.ok(room.seats.includes(boris.id));
+  assert.equal(room.seats.length, 6);
+  // Повторное назначение действующего ведущего — не ошибка, но и не смена.
+  const same = tryRun(room, { c: 'ASSIGN_HOST', actor: room.creatorId, playerId: id(room, 'Вера') });
+  assert.ok(!same.ok, 'Вера уже ведущая');
+  // В лобби видно, кто ведущий.
+  const lobby = buildView(room, room.creatorId) as { hostName: string | null; validation: { code: string }[] };
+  assert.equal(lobby.hostName, 'Вера');
+  assert.ok(!lobby.validation.some((e) => e.code === 'noHost'), 'блокирующей ошибки нет');
 });
 
 test('шут, казнённый городом, забирает личную победу', () => {

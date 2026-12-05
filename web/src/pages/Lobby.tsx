@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { ROLE_CATALOG, canStart } from '@mafia/shared';
+import { canStart } from '@mafia/shared';
 import type { GameSetup, LobbyView, RoleId, SlotSpec } from '@mafia/shared';
+import { ROLE_CATALOG } from '@mafia/shared';
 import { roleName, send, useGame } from '../store/gameStore.js';
+import { ReturnCode } from './Game.js';
 
 // ============================================================
 // Лобби: код на экран, список стола, редактор расклада, старт.
@@ -10,9 +12,10 @@ import { roleName, send, useGame } from '../store/gameStore.js';
 export function Lobby({ view }: { view: LobbyView }) {
   const [showRoles, setShowRoles] = useState(false);
   const seats = view.players.filter((p) => p.seat > 0).length;
-  const canBegin = canStart(seats, view.setup.slots, {
-    allowBothMedics: view.setup.options.allowBothMedics,
-  });
+  const canBegin =
+    canStart(seats, view.setup.slots, {
+      allowBothMedics: view.setup.options.allowBothMedics,
+    }) && (view.mode === 'auto' || view.hostName !== null);
 
   function updateSlots(slots: SlotSpec[]): void {
     send({ t: 'setup.update', setup: { ...view.setup, slots } });
@@ -41,19 +44,35 @@ export function Lobby({ view }: { view: LobbyView }) {
 
       <section className="card">
         <h3>За столом · {seats}</h3>
+        {view.mode === 'host' && (
+          <p className={view.hostName !== null ? 'host-line ok-line' : 'host-line'}>
+            Ведущий: {view.hostName ?? 'не выбран'}
+            {view.isCreator && ' — нажмите «★» рядом с игроком'}
+          </p>
+        )}
         <ul className="player-list">
           {view.players.map((p) => (
             <li key={p.id} className={p.id === view.you ? 'you' : ''}>
               <span className="seat">{p.seat > 0 ? p.seat : '★'}</span>
               <span className="pname">{p.name}</span>
               {p.id === view.you && <span className="you-tag">вы</span>}
+              {view.mode === 'host' && view.isCreator && p.seat > 0 && (
+                <button
+                  type="button"
+                  className="chip tiny"
+                  title="Сделать ведущим"
+                  onClick={() => send({ t: 'host.assign', playerId: p.id })}
+                >
+                  ★ ведущий
+                </button>
+              )}
               <span className={p.online ? 'dot on' : 'dot'} aria-label={p.online ? 'в сети' : 'офлайн'} />
             </li>
           ))}
         </ul>
       </section>
 
-      {(view.isCreator || view.mode === 'host') && (
+      {(view.isCreator || view.youIsHost) && (
         <section className="card">
           <button type="button" className="collapse" onClick={() => setShowRoles(!showRoles)}>
             Расклад · {roleCount}/{seats}
@@ -106,11 +125,17 @@ export function Lobby({ view }: { view: LobbyView }) {
         )}
       </section>
 
-      {view.isCreator && (
+      {(view.mode === 'auto' ? view.isCreator : view.youIsHost) && (
         <button type="button" className="primary big" disabled={!canBegin} onClick={() => send({ t: 'game.start' })}>
-          {canBegin ? 'Раздать роли и начать' : 'Расклад не сходится'}
+          {canBegin
+            ? view.mode === 'host' && view.hostName === null
+              ? 'Сначала назначьте ведущего'
+              : 'Раздать роли и начать'
+            : 'Расклад не сходится'}
         </button>
       )}
+
+      <ReturnCode />
     </main>
   );
 }
