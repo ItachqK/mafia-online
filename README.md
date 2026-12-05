@@ -37,9 +37,21 @@ npm run smoke           # боты играют полную партию по �
 
 ## Деплой (Railway / Render / Fly.io)
 
-1. Build: `npm install && npm run build:web`
-2. Start: `npm run start` (порт берётся из `PORT`, корень репозитория — рабочая директория)
-3. HTTPS обязателен: WebSocket и секреты реконнекта не должны ходить по голому HTTP. За прокси платформы это происходит автоматически.
+### Render — бесплатно, через Blueprint
+
+1. Зарегистрируйтесь на [dashboard.render.com](https://dashboard.render.com) — «Sign in with GitHub» (аккаунт ItachqK).
+2. **New → Blueprint** → выберите репозиторий `ItachqK/mafia-online` → **Apply**.
+   Конфигурация уже лежит в `render.yaml`: тариф free, сборка `npm ci && npm run build:web`, запуск `npm run start`, healthcheck `/healthz`.
+3. Через пару минут получите адрес вида `https://mafia-online.onrender.com`.
+
+Нюанс бесплатного тарифа: сервис засыпает после ~15 минут без трафика и просыпается около минуты. Перед партией просто откройте ссылку заранее.
+
+### Альтернативы (Docker)
+
+В корне есть `Dockerfile` — подойдёт для Koyeb, Fly.io, Hugging Face Spaces:
+сборка образа + `docker run -p 3000:3000` (порт задаётся через `PORT`).
+
+HTTPS обязателен: WebSocket и секреты реконнекта не должны ходить по голому HTTP. За прокси платформы это происходит автоматически.
 
 Комнаты в памяти: рестарт процесса убивает текущие партии — это осознанное ограничение MVP. Точка роста: сериализация комнаты в SQLite на каждой смене фазы.
 
