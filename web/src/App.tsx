@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { GameSocket } from './ws/client.js';
+import { connectSocket } from './ws/connect.js';
 import { useGame } from './store/gameStore.js';
 import { Home, Notice } from './pages/Home.js';
 import { Lobby } from './pages/Lobby.js';
@@ -10,6 +12,18 @@ export default function App() {
   const status = useGame((s) => s.status);
   const roomClosed = useGame((s) => s.roomClosed);
   const reset = useGame((s) => s.reset);
+  const setSocket = useGame((s) => s.setSocket);
+
+  // Открыли ссылку с сохранённым токеном — сразу возвращаемся в партию.
+  useEffect(() => {
+    if (useGame.getState().view === null && GameSocket.hasToken()) {
+      const socket = connectSocket();
+      setSocket(socket);
+      socket.reconnectByToken();
+    }
+    // Только на монтировании: повторные попытки — дело кнопок и сокета.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (roomClosed !== null) {
     return (

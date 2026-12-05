@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DEFAULT_OPTIONS, DEFAULT_SETUP_SLOTS, DEFAULT_TIMINGS, MAX_PLAYERS, MIN_PLAYERS } from '@mafia/shared';
 import type { GameSetup, RoleId, SlotSpec } from '@mafia/shared';
 import { ROLE_CATALOG } from '@mafia/shared';
 import { GameSocket } from '../ws/client.js';
+import { connectSocket } from '../ws/connect.js';
 import { roleName, send, useGame } from '../store/gameStore.js';
 
 // ============================================================
@@ -21,21 +22,7 @@ export function Home() {
   const hasToken = GameSocket.hasToken();
 
   function wire(): GameSocket {
-    const socket = new GameSocket({
-      onState: (v) => useGame.getState().pushState(v),
-      onEvent: (e) => useGame.getState().pushEvent(e),
-      onPrivate: (e) => useGame.getState().pushPrivate(e),
-      onStatus: (s) => {
-        setStatus(s);
-        if (s === 'reconnecting') setNotice('Связь потеряна, возвращаемся…');
-      },
-      onClosed: (reason) => useGame.getState().setRoomClosed(reason),
-      onError: (_c, msg) => {
-        setNotice(msg || 'Не получилось войти.');
-        GameSocket.forgetToken();
-        useGame.getState().reset();
-      },
-    });
+    const socket = connectSocket();
     setSocket(socket);
     return socket;
   }
