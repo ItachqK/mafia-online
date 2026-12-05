@@ -5,7 +5,7 @@
 import WebSocket from 'ws';
 
 const PORT = process.env.PORT ?? 3000;
-const URL = `ws://localhost:${PORT}/ws`;
+const URL = process.env.SMOKE_URL ?? `ws://localhost:${PORT}/ws`;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
