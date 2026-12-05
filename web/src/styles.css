@@ -1,0 +1,729 @@
+/* ============================================================
+   Мафия по сети — ночной город.
+   Тёмное тёплое полотно, янтарный свет свечи, кровь как сигнал.
+   Одна тень, два радиуса (8 и 999), никакого «ИИ-градиента».
+   ============================================================ */
+
+:root {
+  --bg: #16130e;
+  --bg-2: #1e1a13;
+  --card: #221d15;
+  --line: #3a3325;
+  --text: #e8e0d0;
+  --dim: #9a917c;
+  --accent: #d9a441; /* свет свечи */
+  --accent-ink: #241c0c;
+  --blood: #c04b3e;
+  --save: #6f9c6f;
+  --focus: #e8c37a;
+
+  --radius: 8px;
+  --pill: 999px;
+  --shadow: 0 6px 24px rgb(0 0 0 / 0.45);
+  --serif: Georgia, 'Times New Roman', serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  line-height: 1.45;
+}
+
+#root {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 0 14px 40vh;
+}
+
+@media (min-width: 900px) {
+  #root {
+    padding-bottom: 60px;
+  }
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin: 0 0 8px;
+}
+
+h3 {
+  font-size: 17px;
+}
+
+.label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+}
+
+.hint {
+  color: var(--dim);
+  font-size: 13.5px;
+  margin: 4px 0 10px;
+}
+
+/* ---------- главная ---------- */
+
+.home {
+  padding-top: 8vh;
+}
+
+.home-head h1 {
+  font-size: clamp(34px, 8vw, 52px);
+  line-height: 1;
+  margin-bottom: 10px;
+}
+
+.home-head h1 span {
+  color: var(--accent);
+  font-style: italic;
+}
+
+.tagline {
+  color: var(--dim);
+  max-width: 40ch;
+  margin-bottom: 28px;
+}
+
+/* ---------- карточки и формы ---------- */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.form {
+  box-shadow: var(--shadow);
+}
+
+.field {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.field span {
+  display: block;
+  margin-bottom: 6px;
+}
+
+input,
+textarea {
+  width: 100%;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  padding: 12px 14px;
+}
+
+input:focus,
+textarea:focus,
+button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.code-input {
+  font-family: var(--serif);
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--text);
+  padding: 12px 16px;
+  min-height: 44px;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  width: 100%;
+}
+
+.primary.big {
+  font-size: 17px;
+  padding: 16px;
+}
+
+.ghost {
+  background: transparent;
+  color: var(--text);
+}
+
+.ghost.small {
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.danger {
+  border-color: var(--blood);
+  color: var(--blood);
+}
+
+.divider {
+  text-align: center;
+  color: var(--dim);
+  font-size: 12px;
+  margin: 16px 0;
+  position: relative;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: calc(50% - 48px);
+  border-top: 1px solid var(--line);
+}
+
+.divider::before {
+  left: 0;
+}
+
+.divider::after {
+  right: 0;
+}
+
+.modes {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.chip {
+  border-radius: var(--pill);
+  padding: 8px 14px;
+  min-height: 38px;
+  font-size: 14px;
+}
+
+.chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.chip.tiny {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.roles-preview {
+  color: var(--dim);
+  font-size: 12.5px;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.notice {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 18px;
+  background: var(--card);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  z-index: 10;
+  box-shadow: var(--shadow);
+  max-width: 90vw;
+}
+
+.notice button {
+  min-height: 32px;
+  padding: 2px 8px;
+}
+
+/* ---------- лобби ---------- */
+
+.room-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 18px 2px 10px;
+}
+
+.code {
+  font-size: 40px;
+  letter-spacing: 0.18em;
+  margin: 2px 0 0;
+  color: var(--accent);
+}
+
+.mode-badge {
+  color: var(--dim);
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  padding: 4px 12px;
+  font-size: 12px;
+}
+
+.player-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.player-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.player-list li:last-child {
+  border-bottom: 0;
+}
+
+.player-list li.dead .pname {
+  text-decoration: line-through;
+  color: var(--dim);
+}
+
+.player-list li.dead .seat {
+  background: var(--blood);
+}
+
+.seat {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  font-family: var(--serif);
+  flex: none;
+}
+
+.pname {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.you-tag {
+  font-size: 11px;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--pill);
+  padding: 1px 8px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--pill);
+  background: var(--line);
+  flex: none;
+}
+
+.dot.on {
+  background: var(--save);
+}
+
+li.voted .seat {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.badge {
+  font-size: 11px;
+  color: var(--dim);
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.role-badge {
+  color: var(--blood);
+  border-color: var(--blood);
+}
+
+.you-role {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.collapse {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  background: transparent;
+  border: 0;
+  font-family: var(--serif);
+  font-size: 17px;
+  color: var(--text);
+  padding: 4px 0;
+}
+
+.chev {
+  color: var(--accent);
+}
+
+.slot-editor {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.slot-editor li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.slot-name {
+  font-weight: 600;
+}
+
+.slot-desc {
+  display: block;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
+.slot-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.slot-ctrl button {
+  min-height: 38px;
+  min-width: 38px;
+  padding: 4px;
+  font-size: 18px;
+}
+
+.slot-count {
+  font-family: var(--serif);
+  min-width: 2ch;
+  text-align: center;
+  font-size: 18px;
+  color: var(--accent);
+}
+
+.validation {
+  padding: 12px 16px;
+}
+
+.err {
+  color: var(--blood);
+  font-size: 13.5px;
+  margin: 4px 0;
+}
+
+.ok-line {
+  color: var(--save);
+  font-size: 13.5px;
+}
+
+/* ---------- игра ---------- */
+
+.game {
+  padding-top: 14px;
+}
+
+.game-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 10px;
+}
+
+.timer {
+  font-family: var(--serif);
+  font-size: 26px;
+  color: var(--accent);
+}
+
+.timer.low {
+  color: var(--blood);
+}
+
+.timer.paused {
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  padding: 4px 12px;
+  color: var(--dim);
+}
+
+.banner {
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  font-family: var(--serif);
+  font-size: 18px;
+  border: 1px solid;
+}
+
+.win-city {
+  border-color: var(--save);
+  color: var(--save);
+}
+
+.win-mafia {
+  border-color: var(--blood);
+  color: var(--blood);
+}
+
+.rolecard {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+  margin-bottom: 14px;
+}
+
+.rolecard h3 {
+  font-size: 24px;
+  color: var(--accent);
+}
+
+.rolecard.mafia h3 {
+  color: var(--blood);
+}
+
+.rolecard p {
+  color: var(--dim);
+  margin: 4px 0 0;
+}
+
+.lovers {
+  color: var(--blood);
+}
+
+.checks {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.checks ul {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
+.action {
+  border-color: var(--accent);
+}
+
+.action.dim {
+  border-color: var(--line);
+}
+
+.targets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: var(--bg-2);
+}
+
+.target:hover {
+  border-color: var(--accent);
+}
+
+.target.picked {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.tseat {
+  color: var(--dim);
+  font-size: 12px;
+  flex: none;
+}
+
+.target.picked .tseat {
+  color: var(--accent-ink);
+}
+
+textarea {
+  min-height: 90px;
+  resize: vertical;
+  margin-bottom: 10px;
+}
+
+/* ---------- лог ---------- */
+
+.log-panel {
+  padding-bottom: 8px;
+}
+
+.log {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  max-height: 34vh;
+  overflow-y: auto;
+  font-size: 14px;
+}
+
+.log li {
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.log li.dim {
+  color: var(--dim);
+}
+
+.log li.strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.log li.phase {
+  text-align: center;
+  color: var(--accent);
+  font-family: var(--serif);
+}
+
+.log li.private {
+  color: var(--accent);
+}
+
+.log li.chat.you {
+  color: var(--accent);
+}
+
+.log li.lastwords {
+  font-style: italic;
+}
+
+.chat-row {
+  display: flex;
+  gap: 8px;
+  position: sticky;
+  bottom: 8px;
+}
+
+.chat-row input {
+  flex: 1;
+}
+
+.chat-row .primary {
+  width: auto;
+}
+
+/* ---------- консоль ведущего ---------- */
+
+.host-controls .ctl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.host-controls .primary {
+  width: auto;
+}
+
+.pending {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.host-list li {
+  flex-wrap: wrap;
+}
+
+.host-extra {
+  width: 100%;
+  color: var(--dim);
+  font-size: 12.5px;
+  order: 5;
+}
+
+.team-badge {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: var(--pill);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.team-mafia {
+  color: var(--blood);
+  border-color: var(--blood);
+}
+
+.team-city {
+  color: var(--save);
+  border-color: var(--save);
+}
+
+.team-maniac {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

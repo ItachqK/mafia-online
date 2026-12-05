@@ -1,0 +1,24 @@
+{
+  "name": "mafia-online",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": ["shared", "server", "web"],
+  "scripts": {
+    "start": "tsx server/src/index.ts",
+    "typecheck": "tsc -p shared/tsconfig.json && tsc -p server/tsconfig.json && tsc -p web/tsconfig.json",
+    "test": "node --import tsx --test \"server/test/*.test.ts\"",
+    "smoke": "tsx scripts/smoke-ws.mjs",
+    "dev:server": "tsx watch server/src/index.ts",
+    "dev:web": "npm run dev -w web",
+    "build:web": "npm run build -w web"
+  },
+  "dependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
