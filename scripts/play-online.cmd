@@ -1,9 +1,11 @@
+@echo on
 @echo off
 rem ============================================================
 rem  Мафия по сети — играть через интернет с этого ПК.
-rem  Поднимает сервер (если не запущен) и serveo-туннель.
-rem  При обрыве туннель перезапускается сам; НОВЫЙ адрес будет
-rem  напечатан ниже. Игроки возвращаются по коду возврата.
+rem  Постоянный адрес: https://itachqk-mafia.serveousercontent.com
+rem  (имя закреплено за ключом .serveo\serveo_key)
+rem  При обрыве туннель сам возвращается на ТОТ ЖЕ адрес,
+rem  браузеры игроков переподключаются сами.
 rem  Остановить: закрыть это окно.
 rem ============================================================
 cd /d "%~dp0"
@@ -19,15 +21,19 @@ if errorlevel 1 (
   echo [1/2] Сервер уже работает.
 )
 
-echo [2/2] Туннель serveo. Ctrl+C или закрыть окно — стоп.
-echo.
-echo  ВАЖНО: адрес меняется при каждом переподключении.
-echo  Пусть игроки запишут свой КОД ВОЗВРАТА из игры.
+echo [2/2] Туннель serveo: https://itachqk-mafia.serveousercontent.com
 echo.
 
+if exist ".serveo\serveo_key" (
+  set TUNNEL=-i .serveo\serveo_key -R itachqk-mafia:80:localhost:3000
+) else (
+  echo Нет ключа .serveo\serveo_key — анонимная ссылка будет меняться!
+  set TUNNEL=-R 80:localhost:3000
+)
+
 :loop
-ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o ExitOnForwardFailure=yes -R 80:localhost:3000 serveo.net
+ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o ExitOnForwardFailure=yes %TUNNEL% serveo.net
 echo.
-echo === Туннель оборвался, переподключаемся через 3 секунды... ===
-timeout /t 3 /nobreak >nul
+echo === Туннель оборвался, переподключаемся через 5 секунд... ===
+timeout /t 5 /nobreak >nul
 goto loop

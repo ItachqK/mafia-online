@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.log
 .DS_Store
+# Приватный SSH-ключ serveo — не в репозиторий!
+.serveo/
