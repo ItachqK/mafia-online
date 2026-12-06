@@ -1,6 +1,7 @@
 import type { C2S, View } from '@mafia/shared';
 import { GameSocket } from './client.js';
 import { useGame } from '../store/gameStore.js';
+import { voice } from './voice.js';
 
 // ============================================================
 // Общая фабрика сокета: Home создаёт комнаты, App автоматически
@@ -12,6 +13,7 @@ export function connectSocket(): GameSocket {
     onState: (v: View) => useGame.getState().pushState(v),
     onEvent: (e) => useGame.getState().pushEvent(e),
     onPrivate: (e) => useGame.getState().pushPrivate(e),
+    onRtc: (from, data) => voice.handleSignal(from, data as never),
     onStatus: (s) => {
       useGame.getState().setStatus(s);
       if (s === 'reconnecting') useGame.getState().setNotice('Связь потеряна, возвращаемся…');

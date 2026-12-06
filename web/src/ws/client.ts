@@ -1,7 +1,7 @@
 // ============================================================
 // WS-клиент: auth, авто-реконнект с backoff, токен в localStorage.
 // ============================================================
-import type { C2S, GameEvent, View } from '@mafia/shared';
+import type { C2S, GameEvent, PlayerId, View } from '@mafia/shared';
 import type { ReconnectToken } from '@mafia/shared';
 
 export type SocketStatus = 'idle' | 'connecting' | 'authed' | 'reconnecting' | 'dead';
@@ -12,6 +12,7 @@ export interface SocketHandlers {
   onState: (view: View) => void;
   onEvent: (e: GameEvent) => void;
   onPrivate: (e: GameEvent) => void;
+  onRtc: (from: PlayerId, data: unknown) => void;
   onStatus: (s: SocketStatus, msg?: string) => void;
   onClosed: (reason: string) => void;
   onError: (code: string, msg?: string) => void;
@@ -88,6 +89,9 @@ export class GameSocket {
         return;
       case 'private':
         this.handlers.onPrivate(msg.e as GameEvent);
+        return;
+      case 'rtc.signal':
+        this.handlers.onRtc(String(msg.from), msg.data);
         return;
       case 'error':
         this.handlers.onError(String(msg.code), String(msg.msg ?? ''));

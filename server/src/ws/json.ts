@@ -7,6 +7,8 @@ export interface Session {
   playerId: string | null;
   /** Окно rate-limit: метки времени сообщений. */
   msgTimes: number[];
+  /** Отдельное окно для WebRTC-сигналов. */
+  rtcTimes: number[];
   authed: boolean;
 }
 

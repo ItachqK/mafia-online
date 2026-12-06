@@ -61,7 +61,7 @@ export function startServer(port: number): void {
   };
 
   wss.on('connection', (ws: WebSocket) => {
-    const session: Session = { ws, connId: randomUUID(), roomId: null, playerId: null, msgTimes: [], authed: false };
+    const session: Session = { ws, connId: randomUUID(), roomId: null, playerId: null, msgTimes: [], rtcTimes: [], authed: false };
     const authDeadline = setTimeout(() => {
       if (!session.authed) {
         sendJson(ws, { t: 'auth.err', code: 'authTimeout', msg: 'Не дождавшись авторизации.' });
@@ -137,6 +137,18 @@ async function handleFrame(ws: WebSocket, session: Session, raw: unknown, deps: 
     case 'sync.request': {
       if (session.playerId !== null) {
         sendJson(ws, { t: 'state.sync', view: buildView(runtime.room, session.playerId) });
+      }
+      return;
+    }
+    case 'rtc.signal': {
+      // Голос: сигналы WebRTC просто перебрасываются адресату.
+      // Свой бюджет rate-limit: mesh из 15 игроков даёт всплеск обменов.
+      const now2 = Date.now();
+      session.rtcTimes = session.rtcTimes.filter((t) => now2 - t < 1000);
+      if (session.rtcTimes.length >= 25) return;
+      session.rtcTimes.push(now2);
+      if (session.playerId !== null) {
+        runtime.sendToPlayer(msg.to, { t: 'rtc.signal', from: session.playerId, data: msg.data });
       }
       return;
     }

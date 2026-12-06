@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GameEvent, NightAction, PlayerId, PlayerView, RoleId } from '@mafia/shared';
+import type { GameEvent, NightAction, PlayerId, PlayerView } from '@mafia/shared';
 import { ROLE_CATALOG } from '@mafia/shared';
 import { roleDescription, roleName, send, useGame } from '../store/gameStore.js';
+import { useVoice, voice } from '../ws/voice.js';
+import { RoundTable } from '../components/RoundTable.js';
+import { MicButton } from '../components/MicButton.js';
 
 // ============================================================
-// Экран игрока: стол, своя роль, ночные ходы, суд и лог.
+// Экран игрока: круглый стол, своя роль, ночные ходы и суд
+// выбором места за столом, голос в обсуждении, протокол.
 // ============================================================
 
 const PHASE_NAMES: Record<string, string> = {
@@ -18,9 +22,39 @@ const PHASE_NAMES: Record<string, string> = {
   ended: 'Партия окончена',
 };
 
+const PHASE_HINTS: Record<string, string> = {
+  night: 'Город спит. Ходите тихо.',
+  dawn: 'Город просыпается и считает потери.',
+  day: 'Обсуждение: говорите по одному, микрофон открыт.',
+  vote: 'Выберите место за столом — кого казнить.',
+  lastWords: 'Слово казнённому.',
+  hunterShot: 'Охотник целится.',
+};
+
 export function Game({ view }: { view: PlayerView }) {
   const log = useGame((s) => s.log);
+  const talking = useVoice((s) => s.talking);
+  const myTalking = useVoice((s) => s.myTalking);
   const you = view.players.find((p) => p.id === view.you);
+  const alive = you?.alive ?? false;
+  const dayish = view.phase.id === 'day' || view.phase.id === 'vote';
+  const ended = view.phase.id === 'ended';
+  const cupid = useCupidPick(view);
+  const pick = pickable(view, cupid);
+
+  // Голосовая сетка: состав участников приходит с вьюхой.
+  useEffect(() => {
+    voice.syncRoster(view.voiceRoster, view.you, (to, data) => send({ t: 'rtc.signal', to, data }));
+  }, [view.voiceRoster.join(','), view.you]);
+
+  // Вне дня микрофон гасим.
+  useEffect(() => {
+    if (!dayish && useVoice.getState().myTalking) void voice.setTalking(false);
+  }, [dayish]);
+
+  const talkingMap: Record<PlayerId, number> = { ...talking };
+  if (myTalking) talkingMap[view.you] = Date.now();
+
   const def = view.yourRole !== null ? ROLE_CATALOG[view.yourRole] : null;
 
   return (
@@ -49,6 +83,7 @@ export function Game({ view }: { view: PlayerView }) {
       {def !== null && (
         <section className={def.team === 'mafia' ? 'rolecard mafia' : def.team === 'city' ? 'rolecard city' : 'rolecard'}>
           <span className="label">ваша роль</span>
+          <RoleArt role={view.yourRole!} big={true} />
           <h3>{def.name}</h3>
           <p>{def.description}</p>
           {view.yourLovers.length > 0 && (
@@ -69,9 +104,7 @@ export function Game({ view }: { view: PlayerView }) {
                         ? 'чист'
                         : c.outcome === 'role' && c.role
                           ? roleName(c.role)
-                          : c.outcome.startsWith('team:')
-                            ? ({ 'team:city': 'город', 'team:mafia': 'мафия', 'team:maniac': 'маньяк' } as Record<string, string>)[c.outcome] ?? c.outcome
-                            : c.outcome}
+                          : ({ 'team:city': 'город', 'team:mafia': 'мафия', 'team:maniac': 'маньяк' } as Record<string, string>)[c.outcome] ?? c.outcome}
                   </li>
                 ))}
               </ul>
@@ -80,101 +113,117 @@ export function Game({ view }: { view: PlayerView }) {
         </section>
       )}
 
-      <section className="card">
-        <h3>Стол · {view.players.filter((p) => p.alive).length} живых</h3>
-        <ul className="player-list game-list">
-          {view.players.map((p) => (
-            <li
-              key={p.id}
-              className={[
-                p.id === view.you ? 'you' : '',
-                p.alive ? '' : 'dead',
-                view.voteState?.voted.includes(p.id) ? 'voted' : '',
-              ].join(' ')}
-            >
-              <span className="seat">{p.seat}</span>
-              <span className="pname">{p.name}</span>
-              {p.mayorRevealed && <span className="badge">мэр ×2</span>}
-              {p.role !== null && p.id !== view.you && <span className="badge role-badge">{roleName(p.role)}</span>}
-              {p.id === view.you && p.role !== null && <span className="badge role-badge you-role">{roleName(p.role)}</span>}
-              <span className={p.online ? 'dot on' : 'dot'} />
-            </li>
-          ))}
-        </ul>
-        {view.blackmailedToday && <p className="err">Шантажист зашил вам рот: сегодня вы молчите и не голосуете.</p>}
-      </section>
+      <RoundTable
+        players={view.players.map((p) => ({
+          id: p.id,
+          name: p.name,
+          seat: p.seat,
+          alive: p.alive,
+          online: p.online,
+          role: p.role,
+          mayorRevealed: p.mayorRevealed,
+        }))}
+        me={view.you}
+        talking={talkingMap}
+        votedIds={view.voteState?.voted}
+        pickableIds={pick.ids}
+        markedId={pick.marked}
+        onPick={pick.onPick}
+        center={
+          <>
+            <span className="hub-phase">{PHASE_NAMES[view.phase.id] ?? view.phase.id}</span>
+            <span className="hub-round">круг {view.phase.round}</span>
+            <span className="hub-hint">{PHASE_HINTS[view.phase.id]}</span>
+          </>
+        }
+      />
 
       <ActionPanel view={view} />
       <DayAbilities view={view} />
+      {dayish && alive && !ended && <MicButton />}
+      {view.blackmailedToday && <p className="err center-err">Шантажист зашил вам рот: сегодня вы молчите.</p>}
       <ReturnCode />
-      {view.mafiaChat.length > 0 && (
-        <section className="card log-panel">
-          <h3>Совет мафии</h3>
-          <ul className="log">
-            {view.mafiaChat
-              .filter((e) => e.payload.e === 'chat')
-              .slice(-30)
-              .map((e) => {
-                const c = e.payload as { e: 'chat'; name: string; text: string };
-                return (
-                  <li key={e.seq} className="chat">
-                    {c.name}: {c.text}
-                  </li>
-                );
-              })}
-          </ul>
-          {view.phase.id === 'night' && view.pendingAction?.k === 'nightAction' && view.pendingAction.role === 'don' && (
-            <form
-              className="chat-row"
-              onSubmit={(ev) => {
-                ev.preventDefault();
-                const input = (ev.currentTarget.elements.namedItem('mafiaText') as HTMLInputElement | null);
-                if (input !== null && input.value.trim().length > 0) {
-                  send({ t: 'chat.send', channel: 'mafia', text: input.value.trim() });
-                  input.value = '';
-                }
-              }}
-            >
-              <input name="mafiaText" maxLength={500} placeholder="Семья, кого берём?.." />
-              <button type="submit" className="primary">
-                Сказать
-              </button>
-            </form>
-          )}
-        </section>
-      )}
       <LogPanel view={view} log={log} youId={view.you} />
     </main>
   );
 }
 
 // ------------------------------------------------------------
-// Панель действий по подсказке сервера
+// Чего сейчас ждёт стол от игрока
+// ------------------------------------------------------------
+
+interface Pickable {
+  ids: PlayerId[] | null;
+  onPick: ((id: PlayerId) => void) | undefined;
+  marked: PlayerId | null;
+}
+
+function pickable(view: PlayerView, cupid: { marked: PlayerId | null; onPick: (id: PlayerId) => void }): Pickable {
+  const prompt = view.pendingAction;
+  const others = view.players.filter((p) => p.alive && p.id !== view.you).map((p) => p.id);
+  const dead = view.players.filter((p) => !p.alive).map((p) => p.id);
+  if (prompt === null || view.winner !== null) return { ids: null, onPick: undefined, marked: null };
+  switch (prompt.k) {
+    case 'nightAction': {
+      const role = prompt.role;
+      if (role === 'cupid') {
+        // Двое: первый клик отмечает, второй — связывает.
+        return { ids: others, onPick: cupid.onPick, marked: cupid.marked };
+      }
+      const targets = role === 'journalist' ? dead : others;
+      return {
+        ids: targets,
+        marked: null,
+        onPick: (id) => send({ t: 'night.action', action: actionFor(role, id) }),
+      };
+    }
+    case 'vote':
+      return { ids: others, marked: null, onPick: (id) => send({ t: 'vote.cast', target: id }) };
+    case 'hunterShot':
+      return { ids: others, marked: null, onPick: (id) => send({ t: 'hunter.shoot', target: id }) };
+    default:
+      return { ids: null, onPick: undefined, marked: null };
+  }
+}
+
+function actionFor(role: string, target: PlayerId): NightAction {
+  const map: Record<string, NightAction['kind']> = {
+    don: 'kill',
+    mafia: 'kill',
+    consigliere: 'check',
+    detective: 'check',
+    sergeant: 'check',
+    journalist: 'checkDead',
+    doctor: 'heal',
+    nurse: 'heal',
+    hooker: 'block',
+    bodyguard: 'guard',
+    blackmailer: 'blackmail',
+    maniac: 'maniacKill',
+  };
+  const kind = map[role] ?? 'pass';
+  return kind === 'pass' ? { kind: 'pass' } : ({ kind, target } as NightAction);
+}
+
+// ------------------------------------------------------------
+// Панель действий: подсказка + отказ/воздержание/прочее
 // ------------------------------------------------------------
 
 function ActionPanel({ view }: { view: PlayerView }) {
   const prompt = view.pendingAction;
   if (prompt === null || view.winner !== null) return null;
-  const others = view.players.filter((p) => p.alive && p.id !== view.you);
-  const dead = view.players.filter((p) => !p.alive);
-
   switch (prompt.k) {
     case 'nightAction': {
       const def = ROLE_CATALOG[prompt.role];
-      const isJournalist = prompt.role === 'journalist';
-      const isCupid = prompt.role === 'cupid';
       return (
         <section className="card action">
           <h3>Ночной ход · {def.name}</h3>
-          <p className="hint">{def.description}</p>
-          {isCupid ? (
-            <CupidPicker candidates={others} />
-          ) : (
-            <TargetGrid
-              candidates={isJournalist ? dead : others}
-              onPick={(id) => send({ t: 'night.action', action: actionFor(prompt.role, id) })}
-            />
-          )}
+          <p className="hint">
+            {prompt.role === 'cupid'
+              ? 'Выберите двоих за столом: первый клик — отметить, второй — связать сердца.'
+              : 'Выберите цель на столе.'}{' '}
+            {def.description}
+          </p>
           <button type="button" className="ghost" onClick={() => send({ t: 'night.action', action: { kind: 'pass' } })}>
             Пропустить
           </button>
@@ -187,12 +236,8 @@ function ActionPanel({ view }: { view: PlayerView }) {
         <section className="card action">
           <h3>Голосование</h3>
           <p className="hint">
-            Сказались {view.voteState?.voted.length ?? 0}, молчат {notVoted.length}.
+            Сказались {view.voteState?.voted.length ?? 0}, молчат {notVoted.length}. Кликните по месту казни.
           </p>
-          <TargetGrid
-            candidates={others}
-            onPick={(id) => send({ t: 'vote.cast', target: id })}
-          />
           <button type="button" className="ghost" onClick={() => send({ t: 'vote.cast', target: 'abstain' })}>
             Воздержаться
           </button>
@@ -203,7 +248,7 @@ function ActionPanel({ view }: { view: PlayerView }) {
       return (
         <section className="card action">
           <h3>Выстрел охотника</h3>
-          <TargetGrid candidates={others} onPick={(id) => send({ t: 'hunter.shoot', target: id })} />
+          <p className="hint">Кликните по жертве на столе.</p>
           <button type="button" className="ghost" onClick={() => send({ t: 'hunter.shoot', target: 'pass' })}>
             Опустить ружьё
           </button>
@@ -234,75 +279,6 @@ function ActionPanel({ view }: { view: PlayerView }) {
   }
 }
 
-function actionFor(role: RoleId, target: PlayerId): NightAction {
-  switch (role) {
-    case 'don':
-    case 'mafia':
-      return { kind: 'kill', target };
-    case 'consigliere':
-    case 'detective':
-    case 'sergeant':
-      return { kind: 'check', target };
-    case 'journalist':
-      return { kind: 'checkDead', target };
-    case 'doctor':
-    case 'nurse':
-      return { kind: 'heal', target };
-    case 'hooker':
-      return { kind: 'block', target };
-    case 'bodyguard':
-      return { kind: 'guard', target };
-    case 'blackmailer':
-      return { kind: 'blackmail', target };
-    case 'maniac':
-      return { kind: 'maniacKill', target };
-    default:
-      return { kind: 'pass' };
-  }
-}
-
-function TargetGrid({ candidates, onPick }: { candidates: { id: string; name: string; seat: number }[]; onPick: (id: PlayerId) => void }) {
-  if (candidates.length === 0) {
-    return <p className="hint">Подходящих целей нет.</p>;
-  }
-  return (
-    <div className="targets">
-      {candidates.map((c) => (
-        <button type="button" key={c.id} className="target" onClick={() => onPick(c.id)}>
-          <span className="tseat">{c.seat}</span>
-          {c.name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function CupidPicker({ candidates }: { candidates: { id: string; name: string; seat: number }[] }) {
-  const [a, setA] = useState<PlayerId | null>(null);
-  return (
-    <>
-      <p className="hint">Выберите двоих: {a !== null ? 'остался второй' : 'первый'}</p>
-      <div className="targets">
-        {candidates.map((c) => (
-          <button
-            type="button"
-            key={c.id}
-            className={a === c.id ? 'target picked' : 'target'}
-            onClick={() => {
-              if (a === null) setA(c.id);
-              else if (a === c.id) setA(null);
-              else send({ t: 'night.action', action: { kind: 'link', a, b: c.id } });
-            }}
-          >
-            <span className="tseat">{c.seat}</span>
-            {c.name}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
 function LastWords() {
   const [text, setText] = useState('');
   return (
@@ -328,18 +304,39 @@ function LastWords() {
 function DayAbilities({ view }: { view: PlayerView }) {
   const you = view.players.find((p) => p.id === view.you);
   const dayish = view.phase.id === 'day' || view.phase.id === 'vote';
+  const [defendId, setDefendId] = useState('');
   if (!dayish || you === undefined || !you.alive || view.winner !== null) return null;
   const role = view.yourRole;
-  const lawyerUsed = you.role !== null && role === 'lawyer' && lawyerUsedIn(view);
-  void lawyerUsed;
-  const others = view.players.filter((p) => p.alive && p.id !== view.you);
+  const lawyerUsed = view.events.some((e) => e.payload.e === 'lawyerDefends');
   return (
     <>
-      {role === 'lawyer' && !lawyerUsedIn(view) && (
+      {role === 'lawyer' && !lawyerUsed && (
         <section className="card action">
           <h3>Защита адвоката</h3>
           <p className="hint">Раз за партию: цель казнят только двумя третями голосов.</p>
-          <TargetGrid candidates={others} onPick={(id) => send({ t: 'lawyer.defend', target: id })} />
+          <div className="rejoin-row">
+            <select value={defendId} onChange={(e) => setDefendId(e.target.value)} aria-label="Кого защитить">
+              <option value="">выберите игрока…</option>
+              {view.players
+                .filter((p) => p.alive && p.id !== view.you)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
+            <button
+              type="button"
+              className="primary"
+              disabled={defendId === ''}
+              onClick={() => {
+                send({ t: 'lawyer.defend', target: defendId });
+                setDefendId('');
+              }}
+            >
+              Защитить
+            </button>
+          </div>
         </section>
       )}
       {role === 'mayor' && !you.mayorRevealed && (
@@ -354,9 +351,61 @@ function DayAbilities({ view }: { view: PlayerView }) {
   );
 }
 
-function lawyerUsedIn(view: PlayerView): boolean {
-  // Признак «защита потрачена» приходит событием lawyerDefends.
-  return view.events.some((e) => e.payload.e === 'lawyerDefends');
+// Купидону нужен мультивыбор — он живёт внутри стола.
+export function useCupidPick(view: PlayerView): { marked: PlayerId | null; onPick: (id: PlayerId) => void } {
+  const [marked, setMarked] = useState<PlayerId | null>(null);
+  return {
+    marked,
+    onPick: (id: PlayerId) => {
+      if (marked === null) {
+        setMarked(id);
+        return;
+      }
+      if (marked === id) {
+        setMarked(null);
+        return;
+      }
+      send({ t: 'night.action', action: { kind: 'link', a: marked, b: id } });
+      setMarked(null);
+    },
+  };
+}
+
+// ------------------------------------------------------------
+// Код возврата: страховка от смены адреса игры
+// ------------------------------------------------------------
+
+export function ReturnCode() {
+  const [token] = useState<null | { roomCode: string; secret: string }>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('mafia-online:token') ?? 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [copied, setCopied] = useState(false);
+  if (token === null) return null;
+  return (
+    <section className="card rejoin-card">
+      <span className="label">код возврата</span>
+      <p className="hint">Запишите: он вернёт вас в партию, если адрес игры сменится.</p>
+      <div className="rejoin-row">
+        <code>{token.roomCode}</code>
+        <code className="secret">{token.secret.slice(0, 12)}…</code>
+        <button
+          type="button"
+          className="chip tiny"
+          onClick={() => {
+            void navigator.clipboard?.writeText(`${token.roomCode} ${token.secret}`);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          }}
+        >
+          {copied ? 'скопировано' : 'копировать'}
+        </button>
+      </div>
+    </section>
+  );
 }
 
 // ------------------------------------------------------------
@@ -421,6 +470,8 @@ function describe(e: GameEvent, view: PlayerView): { text: string; cls: string }
       return { text: `${p.name} садится за стол.`, cls: 'dim' };
     case 'playerLeft':
       return { text: `${name(p.playerId)} покидает стол.`, cls: 'dim' };
+    case 'hostAssigned':
+      return { text: `Ведущий партии: ${p.name}.`, cls: 'strong' };
     case 'setupChanged':
       return { text: 'Настройки партии обновлены.', cls: 'dim' };
     case 'gameStarted':
@@ -430,7 +481,18 @@ function describe(e: GameEvent, view: PlayerView): { text: string; cls: string }
     case 'loversLinked':
       return { text: `Вы влюблены в ${name(p.with)}.`, cls: 'private' };
     case 'checkResult':
-      return { text: `Проверка: ${name(p.r.target)} — ${p.r.outcome === 'mafia' ? 'мафия' : p.r.outcome === 'clean' ? 'чист' : p.r.role ? roleName(p.r.role) : p.r.outcome}.`, cls: 'private' };
+      return {
+        text: `Проверка: ${name(p.r.target)} — ${
+          p.r.outcome === 'mafia'
+            ? 'мафия'
+            : p.r.outcome === 'clean'
+              ? 'чист'
+              : p.r.role
+                ? roleName(p.r.role)
+                : ({ 'team:city': 'город', 'team:mafia': 'мафия', 'team:maniac': 'маньяк' } as Record<string, string>)[p.r.outcome] ?? p.r.outcome
+        }.`,
+        cls: 'private',
+      };
     case 'saved':
       return { text: `Ночью вы спасли ${name(p.target)}.`, cls: 'private' };
     case 'nightBegins':
@@ -456,7 +518,10 @@ function describe(e: GameEvent, view: PlayerView): { text: string; cls: string }
     case 'lastWords':
       return { text: `${name(p.playerId)}: «${p.text}»`, cls: 'lastwords' };
     case 'executed':
-      return { text: `Город казнил ${name(p.playerId)}${p.role ? ` — ${roleName(p.role)}` : ''} (${p.votesFor} голосов).`, cls: 'strong' };
+      return {
+        text: `Город казнил ${name(p.playerId)}${p.role ? ` — ${roleName(p.role)}` : ''} (${p.votesFor} голосов).`,
+        cls: 'strong',
+      };
     case 'noExecution':
       return { text: 'Город никого не казнил.', cls: 'dim' };
     case 'loversGrief':
@@ -465,7 +530,19 @@ function describe(e: GameEvent, view: PlayerView): { text: string; cls: string }
       return { text: `Шут ${name(p.playerId)} добился своего: его казнили.`, cls: 'strong' };
     case 'gameEnded':
       return {
-        text: `Партия окончена. ${p.winner !== null ? (p.winner === 'city' ? 'Побеждает город.' : p.winner === 'mafia' ? 'Побеждает мафия.' : p.winner === 'maniac' ? 'Побеждает маньяк.' : p.winner === 'lovers' ? 'Побеждают влюблённые.' : 'Побеждает шут.') : p.reason}`,
+        text: `Партия окончена. ${
+          p.winner !== null
+            ? p.winner === 'city'
+              ? 'Побеждает город.'
+              : p.winner === 'mafia'
+                ? 'Побеждает мафия.'
+                : p.winner === 'maniac'
+                  ? 'Побеждает маньяк.'
+                  : p.winner === 'lovers'
+                    ? 'Побеждают влюблённые.'
+                    : 'Побеждает шут.'
+            : p.reason
+        }`,
         cls: 'strong',
       };
     case 'phaseChanged':
@@ -473,7 +550,10 @@ function describe(e: GameEvent, view: PlayerView): { text: string; cls: string }
     case 'hunterMayShoot':
       return { text: `У ${name(p.hunter)} было ружьё.`, cls: 'strong' };
     case 'hunterShot':
-      return { text: p.target !== null ? `Охотник ${name(p.hunter)} забирает с собой ${name(p.target)}.` : 'Охотник опустил ружьё.', cls: 'strong' };
+      return {
+        text: p.target !== null ? `Охотник ${name(p.hunter)} забирает с собой ${name(p.target)}.` : 'Охотник опустил ружьё.',
+        cls: 'strong',
+      };
     case 'chat':
       return { text: `${p.name}: ${p.text}`, cls: p.from === view.you ? 'chat you' : 'chat' };
     case 'hostMessage':
@@ -481,43 +561,6 @@ function describe(e: GameEvent, view: PlayerView): { text: string; cls: string }
     default:
       return { text: '', cls: '' };
   }
-}
-
-// ------------------------------------------------------------
-// Код возврата: страховка от смены адреса игры
-// ------------------------------------------------------------
-
-export function ReturnCode() {
-  const [token] = useState<null | { roomCode: string; secret: string }>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('mafia-online:token') ?? 'null');
-    } catch {
-      return null;
-    }
-  });
-  const [copied, setCopied] = useState(false);
-  if (token === null) return null;
-  return (
-    <section className="card rejoin-card">
-      <span className="label">код возврата</span>
-      <p className="hint">Запишите: он вернёт вас в партию, если адрес игры сменится.</p>
-      <div className="rejoin-row">
-        <code>{token.roomCode}</code>
-        <code className="secret">{token.secret.slice(0, 12)}…</code>
-        <button
-          type="button"
-          className="chip tiny"
-          onClick={() => {
-            void navigator.clipboard?.writeText(`${token.roomCode} ${token.secret}`);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-          }}
-        >
-          {copied ? 'скопировано' : 'копировать'}
-        </button>
-      </div>
-    </section>
-  );
 }
 
 // ------------------------------------------------------------
@@ -544,5 +587,22 @@ function Timer({ endsAt, paused }: { endsAt: number | null; paused: boolean }) {
     <span className={left <= 10 ? 'timer low' : 'timer'}>
       {mm}:{String(ss).padStart(2, '0')}
     </span>
+  );
+}
+
+// ------------------------------------------------------------
+// Портрет роли (картинка кладётся в web/public/roles/<id>.png)
+// ------------------------------------------------------------
+
+function RoleArt({ role, big }: { role: string; big?: boolean }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) return null;
+  return (
+    <img
+      className={big ? 'role-art big' : 'role-art'}
+      src={`/roles/${role}.png`}
+      alt={roleName(role)}
+      onError={() => setOk(false)}
+    />
   );
 }

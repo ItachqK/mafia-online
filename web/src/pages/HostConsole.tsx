@@ -1,9 +1,13 @@
+import { useEffect } from 'react';
 import type { GameEvent, HostView, PlayerId } from '@mafia/shared';
 import { roleName, send, useGame } from '../store/gameStore.js';
+import { voice } from '../ws/voice.js';
+import { RoundTable } from '../components/RoundTable.js';
+import { MicButton } from '../components/MicButton.js';
 
 // ============================================================
-// Консоль ведущего: все роли, кто не сходил, кто за кого,
-// и рычаги партии: advance / pause / actFor / reveal / конец.
+// Консоль ведущего: стол с раскрытыми ролями, кто не сходил,
+// рычаги партии и микрофон для объявлений.
 // ============================================================
 
 const HOST_PHASES: Record<string, string> = {
@@ -22,6 +26,11 @@ export function HostConsole({ view }: { view: HostView }) {
   const canAdvance = view.phase.id !== 'lobby' && view.phase.id !== 'ended';
   const ended = view.phase.id === 'ended';
 
+  // Ведущий тоже в голосовой сетке.
+  useEffect(() => {
+    voice.syncRoster(view.voiceRoster, view.you, (to, data) => send({ t: 'rtc.signal', to, data }));
+  }, [view.voiceRoster.join(','), view.you]);
+
   return (
     <main className="game host">
       <header className="game-head">
@@ -32,6 +41,42 @@ export function HostConsole({ view }: { view: HostView }) {
       </header>
 
       {view.winner !== null && <div className="banner win-city">Партия окончена.</div>}
+
+      {canAdvance && !ended && (
+        <div className="mic-host-row">
+          <MicButton hint="Объявляйте город: кто спит, кто говорит, кто казнён." />
+        </div>
+      )}
+
+      <section className="card table-card">
+        <RoundTable
+          players={view.players
+            .filter((p) => p.seat > 0)
+            .map((p) => ({
+              id: p.id,
+              name: p.name,
+              seat: p.seat,
+              alive: p.alive,
+              online: p.online,
+              role: p.role,
+              mayorRevealed: p.mayorRevealed,
+            }))}
+          me={view.you}
+          hostId={view.hostId ?? null}
+          votedIds={view.players.filter((p) => p.voteTarget !== null).map((p) => p.id)}
+          center={
+            <>
+              <span className="hub-phase">{HOST_PHASES[view.phase.id] ?? view.phase.id}</span>
+              <span className="hub-round">круг {view.phase.round}</span>
+              {view.phase.id === 'night' && view.pendingNightActors.length > 0 && (
+                <span className="hub-hint">
+                  не сходили: {view.pendingNightActors.map((pid) => view.players.find((p) => p.id === pid)?.name).join(', ')}
+                </span>
+              )}
+            </>
+          }
+        />
+      </section>
 
       {canAdvance && (
         <section className="card host-controls">

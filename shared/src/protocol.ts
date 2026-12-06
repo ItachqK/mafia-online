@@ -30,6 +30,8 @@ export type C2S =
   | { t: 'lastWords'; text: string }
   | { t: 'lawyer.defend'; target: PlayerId }
   | { t: 'mayor.reveal' }
+  // ── голос: сигналы WebRTC идут через сервер напрямую браузер-браузер ──
+  | { t: 'rtc.signal'; to: PlayerId; data: unknown }
   | { t: 'host.assign'; playerId: PlayerId }
   // ── только host-режим, только от ведущего ──
   | { t: 'host.advance' }
@@ -71,6 +73,7 @@ export type S2C =
   | { t: 'state.sync'; view: View }
   | { t: 'event'; e: GameEvent }
   | { t: 'private'; e: GameEvent }
+  | { t: 'rtc.signal'; from: PlayerId; data: unknown }
   | { t: 'error'; code: ErrCode; msg?: string }
   | { t: 'room.closed'; reason: string };
 
@@ -103,6 +106,8 @@ export interface LobbyView {
   mode: 'auto' | 'host';
   /** Кто сейчас ведущий; null — ещё не выбран. */
   hostName: string | null;
+  /** id ведущего для короны за столом. */
+  hostId: PlayerId | null;
   players: PlayerListItem[];
   setup: GameSetup;
   validation: { code: string; msg: string }[];
@@ -132,6 +137,8 @@ export interface PlayerView {
   voteState: { voted: PlayerId[]; notVoted: PlayerId[] } | null;
   events: GameEvent[];
   mafiaChat: GameEvent[];
+  /** Участники голосового стола: игроки + ведущий, если есть. */
+  voiceRoster: PlayerId[];
   winner: TeamId | null;
 }
 
@@ -149,6 +156,8 @@ export interface HostView {
   kind: 'host';
   roomCode: string;
   you: PlayerId;
+  /** id ведущего (обычно это вы). */
+  hostId: PlayerId | null;
   phase: GamePhase;
   mode: 'host';
   players: HostPlayerItem[];
@@ -156,5 +165,7 @@ export interface HostView {
   lastNight: NightResolution | null;
   pendingNightActors: PlayerId[];
   events: GameEvent[];
+  /** Участники голосового стола: игроки + ведущий. */
+  voiceRoster: PlayerId[];
   winner: TeamId | null;
 }

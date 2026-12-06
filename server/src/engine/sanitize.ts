@@ -44,6 +44,7 @@ function buildLobbyView(room: Room, you: PlayerId): LobbyView {
     youIsHost: room.hostId === you,
     mode: room.setup.mode,
     hostName: host !== undefined && host.status !== 'left' ? host.name : null,
+    hostId: room.hostId,
     players: [...room.players.values()]
       .filter((p) => p.status !== 'left')
       .sort((a, b) => a.seat - b.seat)
@@ -80,8 +81,15 @@ function buildPlayerView(room: Room, you: PlayerId): PlayerView {
     voteState: room.phase.id === 'vote' ? votedList(room) : null,
     events: room.events,
     mafiaChat: canSeeMafiaChat(room, youP) ? room.mafiaChat : [],
+    voiceRoster: voiceRoster(room),
     winner: room.winner as PlayerView['winner'],
   };
+}
+
+function voiceRoster(room: Room): PlayerId[] {
+  const ids = room.seats.slice();
+  if (room.hostId !== null) ids.push(room.hostId);
+  return ids;
 }
 
 function buildHostView(room: Room, you: PlayerId): HostView {
@@ -102,6 +110,7 @@ function buildHostView(room: Room, you: PlayerId): HostView {
     kind: 'host',
     roomCode: room.code,
     you,
+    hostId: room.hostId,
     phase: room.phase,
     mode: 'host',
     players,
@@ -109,6 +118,7 @@ function buildHostView(room: Room, you: PlayerId): HostView {
     lastNight: room.lastNight,
     pendingNightActors: pendingActors(room),
     events: room.events,
+    voiceRoster: voiceRoster(room),
     winner: room.winner as HostView['winner'],
   };
 }

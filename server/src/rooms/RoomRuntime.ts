@@ -1,4 +1,5 @@
 import { LIMITS } from '@mafia/shared';
+import type { PlayerId } from '@mafia/shared';
 import type { Command } from '../engine/commands.js';
 import type { ApplyResult } from '../engine/reducer.js';
 import { applyCommand } from '../engine/reducer.js';
@@ -143,6 +144,13 @@ export class RoomRuntime {
     this.sessions.clear();
     if (this.timer !== null) clearTimeout(this.timer);
     if (this.hostGraceTimer !== null) clearTimeout(this.hostGraceTimer);
+  }
+
+  /** Доставка адресному игроку (сигналы голоса, служебное). */
+  sendToPlayer(playerId: PlayerId, payload: unknown): void {
+    for (const session of this.sessions.values()) {
+      if (session.playerId === playerId) sendJson(session.ws, payload);
+    }
   }
 
   hasOnlineSessions(): boolean {
