@@ -214,8 +214,10 @@ async function shot(name, token, w, h, mobile) {
       await cdp.waitEvent('Page.loadEventFired');
       await sleep(2800);
     } else {
-      await cdp.send('Runtime.evaluate', { expression: `localStorage.removeItem('mafia-online:token')` });
-      await sleep(300);
+      await cdp.send('Runtime.evaluate', { expression: `localStorage.clear()` });
+      await cdp.send('Page.reload');
+      await cdp.waitEvent('Page.loadEventFired');
+      await sleep(800);
     }
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
     const file = join(OUT, `${name}.png`);
