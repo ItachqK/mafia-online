@@ -61,11 +61,11 @@ export function Lobby({ view }: { view: LobbyView }) {
             alive: true,
             online: p.online,
             role: null,
+            teamLabel: p.seat === 0 ? 'ведущий' : null,
             mayorRevealed: false,
+            crown: view.hostId === p.id,
           }))}
           me={view.you}
-          deadDimmed={false}
-          hostId={view.hostId}
           onAssignHost={
             view.mode === 'host' && view.isCreator
               ? (id) => send({ t: 'host.assign', playerId: id })
@@ -77,12 +77,13 @@ export function Lobby({ view }: { view: LobbyView }) {
               <span className="hub-hint">
                 {view.mode === 'host'
                   ? view.isCreator
-                    ? '★ — назначить ведущего'
+                    ? '♛ — назначить ведущего'
                     : view.hostName !== null
                       ? `ведёт ${view.hostName}`
                       : 'ждём ведущего'
                   : 'сервер ведёт сам'}
               </span>
+              <span className="hub-round">{seats} за столом</span>
             </>
           }
         />

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { GameEvent, HostView, PlayerId } from '@mafia/shared';
-import { roleName, send, useGame } from '../store/gameStore.js';
-import { voice } from '../ws/voice.js';
+import { roleName, roleTeamShort, send, useGame } from '../store/gameStore.js';
+import { useVoice, voice } from '../ws/voice.js';
 import { RoundTable } from '../components/RoundTable.js';
 import { MicButton } from '../components/MicButton.js';
 
@@ -23,8 +23,12 @@ const HOST_PHASES: Record<string, string> = {
 
 export function HostConsole({ view }: { view: HostView }) {
   const log = useGame((s) => s.log);
+  const remoteTalking = useVoice((s) => s.talking);
+  const myTalking = useVoice((s) => s.myTalking);
   const canAdvance = view.phase.id !== 'lobby' && view.phase.id !== 'ended';
   const ended = view.phase.id === 'ended';
+  const talkingMap: Record<PlayerId, number> = { ...remoteTalking };
+  if (myTalking) talkingMap[view.you] = Date.now();
 
   // Ведущий тоже в голосовой сетке.
   useEffect(() => {
@@ -59,11 +63,13 @@ export function HostConsole({ view }: { view: HostView }) {
               alive: p.alive,
               online: p.online,
               role: p.role,
+              teamLabel: p.role !== null ? roleTeamShort(p.role) : null,
               mayorRevealed: p.mayorRevealed,
+              crown: p.role === 'don',
             }))}
           me={view.you}
-          hostId={view.hostId ?? null}
           votedIds={view.players.filter((p) => p.voteTarget !== null).map((p) => p.id)}
+          talking={talkingMap}
           center={
             <>
               <span className="hub-phase">{HOST_PHASES[view.phase.id] ?? view.phase.id}</span>

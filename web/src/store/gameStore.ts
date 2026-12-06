@@ -63,3 +63,13 @@ export function roleName(id: string): string {
 export function roleDescription(id: string): string {
   return ROLE_CATALOG[id as keyof typeof ROLE_CATALOG]?.description ?? '';
 }
+
+const MAFIAISH = new Set(['mafia', 'don', 'consigliere', 'blackmailer']);
+
+/** Короткая метка команды на карте: мафия/город/маньяк/шут. */
+export function roleTeamShort(id: string): string {
+  if (MAFIAISH.has(id)) return 'мафия';
+  if (id === 'maniac') return 'маньяк';
+  if (id === 'jester') return 'шут';
+  return 'город';
+}

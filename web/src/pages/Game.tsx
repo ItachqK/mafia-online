@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameEvent, NightAction, PlayerId, PlayerView } from '@mafia/shared';
 import { ROLE_CATALOG } from '@mafia/shared';
-import { roleDescription, roleName, send, useGame } from '../store/gameStore.js';
+import { roleDescription, roleName, roleTeamShort, send, useGame } from '../store/gameStore.js';
 import { useVoice, voice } from '../ws/voice.js';
 import { RoundTable } from '../components/RoundTable.js';
 import { MicButton } from '../components/MicButton.js';
@@ -61,9 +61,8 @@ export function Game({ view }: { view: PlayerView }) {
     <main className="game">
       <header className="game-head">
         <span className="label">
-          {view.roomCode} · {PHASE_NAMES[view.phase.id] ?? view.phase.id}
+          {view.roomCode} · {PHASE_NAMES[view.phase.id] ?? view.phase.id} · круг {view.phase.round}
         </span>
-        <Timer endsAt={view.phase.paused ? null : view.phase.endsAt} paused={view.phase.paused} />
       </header>
 
       {view.winner !== null && (
@@ -121,7 +120,9 @@ export function Game({ view }: { view: PlayerView }) {
           alive: p.alive,
           online: p.online,
           role: p.role,
+          teamLabel: p.role !== null ? roleTeamShort(p.role) : null,
           mayorRevealed: p.mayorRevealed,
+          crown: p.role === 'don',
         }))}
         me={view.you}
         talking={talkingMap}
@@ -132,8 +133,8 @@ export function Game({ view }: { view: PlayerView }) {
         center={
           <>
             <span className="hub-phase">{PHASE_NAMES[view.phase.id] ?? view.phase.id}</span>
-            <span className="hub-round">круг {view.phase.round}</span>
-            <span className="hub-hint">{PHASE_HINTS[view.phase.id]}</span>
+            <Timer endsAt={view.phase.paused ? null : view.phase.endsAt} paused={view.phase.paused} inHub />
+            <Feed view={view} log={log} />
           </>
         }
       />
@@ -567,7 +568,7 @@ function describe(e: GameEvent, view: PlayerView): { text: string; cls: string }
 // Таймер
 // ------------------------------------------------------------
 
-function Timer({ endsAt, paused }: { endsAt: number | null; paused: boolean }) {
+function Timer({ endsAt, paused, inHub }: { endsAt: number | null; paused: boolean; inHub?: boolean }) {
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => {
     if (endsAt === null) {
@@ -579,6 +580,11 @@ function Timer({ endsAt, paused }: { endsAt: number | null; paused: boolean }) {
     const iv = setInterval(tick, 250);
     return () => clearInterval(iv);
   }, [endsAt]);
+  if (inHub === true) {
+    if (paused) return <span className="hub-watch paused">пауза</span>;
+    if (left === null) return <span className="hub-watch">—</span>;
+    return <span className={left <= 10 ? 'hub-watch low' : 'hub-watch'}>{left}</span>;
+  }
   if (paused) return <span className="timer paused">пауза</span>;
   if (left === null) return <span className="timer" />;
   const mm = Math.floor(left / 60);
@@ -588,6 +594,48 @@ function Timer({ endsAt, paused }: { endsAt: number | null; paused: boolean }) {
       {mm}:{String(ss).padStart(2, '0')}
     </span>
   );
+}
+
+// ------------------------------------------------------------
+// Лента города в центре стола: последние заметные события.
+// ------------------------------------------------------------
+
+const FEED_EVENTS = new Set([
+  'dawnReport',
+  'executed',
+  'noExecution',
+  'voteCast',
+  'chat',
+  'nightBegins',
+  'dayBegins',
+  'gameEnded',
+  'personalWin',
+  'loversGrief',
+  'hunterShot',
+  'mayorRevealed',
+  'lawyerDefends',
+  'lastWords',
+]);
+
+function Feed({ view, log }: { view: PlayerView; log: GameEvent[] }) {
+  const lines = log
+    .filter((e) => FEED_EVENTS.has(e.payload.e))
+    .slice(-5)
+    .map((e) => {
+      const d = describe(e, view);
+      if (d.text.length === 0) return null;
+      const mafia = e.payload.e === 'chat' && view.yourRole !== null && isMafiaish(view.yourRole);
+      return (
+        <li key={e.seq} className={mafia ? 'mafia-line' : ''}>
+          {d.text}
+        </li>
+      );
+    });
+  return <ul className="hub-feed">{lines}</ul>;
+}
+
+function isMafiaish(role: string): boolean {
+  return role === 'mafia' || role === 'don' || role === 'consigliere' || role === 'blackmailer';
 }
 
 // ------------------------------------------------------------

@@ -21,40 +21,48 @@ export default function App() {
       setSocket(socket);
       socket.reconnectByToken();
     }
-    // Только на монтировании: повторные попытки — дело кнопок и сокета.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (roomClosed !== null) {
     return (
-      <main className="home">
-        <section className="card form">
-          <h3>Партия прервана</h3>
-          <p className="hint">{roomClosed}</p>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              GameSocket.forgetToken();
-              reset();
-            }}
-          >
-            На главную
-          </button>
-        </section>
-      </main>
+      <>
+        <div className="city-bg" aria-hidden="true" />
+        <main className="home">
+          <section className="card form">
+            <h3>Партия прервана</h3>
+            <p className="hint">{roomClosed}</p>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                GameSocket.forgetToken();
+                reset();
+              }}
+            >
+              На главную
+            </button>
+          </section>
+        </main>
+      </>
     );
   }
 
-  if (view === null) {
-    return status === 'authed' ? <p>Загрузка стола…</p> : <Home />;
-  }
+  const body =
+    view === null
+      ? status === 'authed'
+        ? <p className="loading-line">Загрузка стола…</p>
+        : <Home />
+      : view.kind === 'lobby'
+        ? <Lobby view={view} />
+        : view.kind === 'game'
+          ? <Game view={view} />
+          : <HostConsole view={view} />;
 
   return (
     <>
-      {view.kind === 'lobby' && <Lobby view={view} />}
-      {view.kind === 'game' && <Game view={view} />}
-      {view.kind === 'host' && <HostConsole view={view} />}
+      <div className="city-bg" aria-hidden="true" />
+      {body}
       <Notice />
     </>
   );
